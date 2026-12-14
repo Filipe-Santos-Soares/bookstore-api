@@ -26,22 +26,21 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         if not cart.items.exists():
             return Response({'detail': 'Carrinho vazio.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        items = cart.items.select_related('book')
-
         with transaction.atomic():
-            items = list(cart.items.select_related('book').select_for_update(of=('self',)))
             cart_items = list(cart.items.all())
             book_ids = [i.book_id for i in cart_items]
             books = Book.objects.select_for_update().in_bulk(book_ids)
 
-        total = 0
-        for item in items:
-            if not item.book.is_active:
-                return Response({'detail': f'O livro "{item.book.title}" não está mais disponível.'}, status=status.HTTP_400_BAD_REQUEST)
+            total = 0
+            for item in cart_items:
+                book = books[item.book_id]
 
-            if item.quantity > item.book.stock:
-                return Response({'detail': f'Quantidade solicitada para o livro "{item.book.title}" excede o estoque disponível.'}, status=status.HTTP_400_BAD_REQUEST)
+                if not book.is_active:
+                    return Response({'detail': f'O livro "{book.title}" não está mais disponível.'}, status=status.HTTP_400_BAD_REQUEST)
 
-            total += item.quantity * item.book.price
+                if item.quantity > book.stock:
+                    return Response({'detail': f'Quantidade solicitada para o livro "{book.title}" excede o estoque disponível.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        return Response({'total': total})
+                total += item.quantity * book.price
+
+            return Response({'total': total}) 
