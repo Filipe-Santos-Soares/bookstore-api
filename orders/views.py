@@ -1,10 +1,12 @@
+from catalog.models import Book
 from .serializers import OrderSerializer
 from rest_framework import viewsets, status
-from .models import Order
+from .models import Order, OrderItem
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from cart.models import Cart
+from django.db import transaction
 
 # Create your views here.
 class OrderViewSet(viewsets.ReadOnlyModelViewSet):
@@ -25,6 +27,12 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
             return Response({'detail': 'Carrinho vazio.'}, status=status.HTTP_400_BAD_REQUEST)
 
         items = cart.items.select_related('book')
+
+        with transaction.atomic():
+            items = list(cart.items.select_related('book').select_for_update(of=('self',)))
+            cart_items = list(cart.items.all())
+            book_ids = [i.book_id for i in cart_items]
+            books = Book.objects.select_for_update().in_bulk(book_ids)
 
         total = 0
         for item in items:
