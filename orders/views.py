@@ -43,4 +43,14 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
 
                 total += item.quantity * book.price
 
-            return Response({'total': total}) 
+            order = Order.objects.create(user=request.user, total=total) 
+
+            for item in cart_items:
+                book = books[item.book_id]
+                OrderItem.objects.create(order=order, book=book, quantity=item.quantity, unit_price=book.price)
+                book.stock -= item.quantity
+                book.save()
+
+            cart.items.all().delete()
+
+            return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED)
