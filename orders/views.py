@@ -24,5 +24,16 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         if not cart.items.exists():
             return Response({'detail': 'Carrinho vazio.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        return Response({'detail': 'Checkout ainda não implementado.'})
-    
+        items = cart.items.select_related('book')
+
+        total = 0
+        for item in items:
+            if not item.book.is_active:
+                return Response({'detail': f'O livro "{item.book.title}" não está mais disponível.'}, status=status.HTTP_400_BAD_REQUEST)
+
+            if item.quantity > item.book.stock:
+                return Response({'detail': f'Quantidade solicitada para o livro "{item.book.title}" excede o estoque disponível.'}, status=status.HTTP_400_BAD_REQUEST)
+
+            total += item.quantity * item.book.price
+
+        return Response({'total': total})
