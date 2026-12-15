@@ -25,7 +25,7 @@ from orders.views import OrderViewSet
 router = DefaultRouter()
 router.register('books', BookViewSet)
 router.register('categories', CategoryViewSet)
-router.register('carts', CartViewSet, basename='cart')
+router.register('cart', CartViewSet, basename='cart')
 router.register('orders', OrderViewSet, basename='order')
 
 urlpatterns = [
